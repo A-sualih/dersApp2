@@ -57,7 +57,7 @@ const MiniPlayerContent: React.FC<{ player: AudioPlayer }> = ({ player }) => {
             pathname: '/pdf-viewer',
             params: {
                 url: '',
-                remoteUrl: mapping?.pdfKey || 'quran',
+                remoteUrl: mapping?.pdfKey || 'jahiliyyah',
                 name: mapping?.pdfName || 'ኪታብ.pdf',
                 ...(currentFileId ? { lessonId: currentFileId } : {}),
                 ...(targetPage ? { targetPage: String(targetPage) } : {}),

@@ -1,5 +1,5 @@
 import { useAudio } from '@/src/context/AudioContext';
-import { getAudioUri, getPdfUri } from '@/src/constants/bundledAssets';
+import { getAudioUri, getCachedAudioUri, getPdfUri } from '@/src/constants/bundledAssets';
 import { getLessonPdfMapping } from '@/src/constants/lessonPdfMapping';
 import { useAppStore } from '@/src/store/appStore';
 import { getAudioDuration } from '@/src/utils/audioDurations';
@@ -140,6 +140,7 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
     const router = useRouter();
     const { player, playbackRate, setPlaybackRate } = useAudio();
     const [localUri, setLocalUri] = React.useState<string>('');
+    const [isFetchingAudio, setIsFetchingAudio] = React.useState<boolean>(false);
 
     const badgeColor = getBadgeColor(index);
     const parsedNumber = parseInt(file.name.replace(/\D/g, ''), 10);
@@ -150,24 +151,22 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
     const resolvedStartPage =
         file.pdfPage ?? lessonMapping?.startPage ?? savedLessonPage ?? undefined;
 
-    // Load asset URI on mount
+    // Check local cache on mount without triggering network downloads
     React.useEffect(() => {
-        const loadUri = async () => {
+        let mounted = true;
+        const checkCache = async () => {
             try {
                 if (file.type === 'audio') {
                     const lookupKey = file.url || lessonNumber;
-                    const uri = await getAudioUri(lookupKey);
-                    setLocalUri(uri);
-                } else {
-                    const pdfKey = file.url || 'qawaid';
-                    const uri = await getPdfUri(pdfKey);
-                    setLocalUri(uri);
+                    const cached = await getCachedAudioUri(lookupKey);
+                    if (mounted && cached) setLocalUri(cached);
                 }
             } catch (error) {
-                console.error('Error loading asset URI:', error);
+                console.error('Error checking cached URI:', error);
             }
         };
-        loadUri();
+        checkCache();
+        return () => { mounted = false; };
     }, [file.type, file.url, lessonNumber]);
 
     // Speeds cycle
@@ -181,7 +180,7 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
         let uriToUse = localUri;
         if (!uriToUse) {
             try {
-                const pdfKey = file.url || 'qawaid';
+                const pdfKey = file.url || 'jahiliyyah';
                 uriToUse = await getPdfUri(pdfKey);
             } catch (e) {
                 console.error('Error getting PDF URI:', e);
@@ -198,7 +197,7 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
     };
 
     const openSyncedPdf = async () => {
-        const pdfKey = lessonMapping?.pdfKey || categoryPdf?.url || 'quran';
+        const pdfKey = lessonMapping?.pdfKey || categoryPdf?.url || 'jahiliyyah';
         let uriToUse = pdfLocalUri || '';
         if (!uriToUse) {
             try {
@@ -219,13 +218,30 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
         });
     };
 
+    const resolveAudioAndPlay = async () => {
+        if (isFetchingAudio) return;
+        let uriToPlay = localUri;
+        if (!uriToPlay) {
+            try {
+                setIsFetchingAudio(true);
+                const lookupKey = file.url || lessonNumber;
+                uriToPlay = await getAudioUri(lookupKey);
+                if (uriToPlay) setLocalUri(uriToPlay);
+            } finally {
+                setIsFetchingAudio(false);
+            }
+        }
+        if (uriToPlay && onPlay) {
+            onPlay(uriToPlay, file.name, undefined, file.id);
+            openSyncedPdf();
+        }
+    };
+
     const handleAudioPress = () => {
-        if (!localUri) return;
         if (isCurrent && isPlaying && onPause) {
             onPause();
-        } else if (onPlay) {
-            onPlay(localUri, file.name, undefined, file.id);
-            openSyncedPdf();
+        } else {
+            resolveAudioAndPlay();
         }
     };
 
@@ -238,10 +254,7 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
             openSyncedPdf();
             return;
         }
-        if (localUri && onPlay) {
-            onPlay(localUri, file.name, undefined, file.id);
-        }
-        openSyncedPdf();
+        resolveAudioAndPlay();
     };
 
     // ── Right-side action ──────────────────────────────────────────────────────
@@ -284,7 +297,7 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
                     style={[styles.playBtn, { backgroundColor: badgeColor }]}
                     activeOpacity={0.8}
                 >
-                    {isAudioLoading && isCurrent ? (
+                    {(isAudioLoading && isCurrent) || isFetchingAudio ? (
                         <ActivityIndicator size="small" color="#fff" />
                     ) : (
                         <Ionicons
@@ -329,9 +342,13 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
                 <Text style={styles.subtitle}>
                     {isPdf
                         ? 'የኪታቡ ሙሉ ቅጂ 📖'
-                        : resolvedStartPage
-                          ? `ገጽ ${resolvedStartPage} • ኪታብ ጋር ተያይዟል`
-                          : 'جاهز للتشغيل فوراً ⚡'}
+                        : localUri
+                          ? resolvedStartPage
+                            ? `ገጽ ${resolvedStartPage} • Offline Ready`
+                            : 'Offline Ready ⚡'
+                          : resolvedStartPage
+                            ? `ገጽ ${resolvedStartPage} • Tap to Listen & Read`
+                            : 'Tap to Listen & Read'}
                 </Text>
             </View>
 

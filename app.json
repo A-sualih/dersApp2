@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "ቁርዐን ዐስማ ሁዳ ከ ሱረቱል ፋቲሃ - ሱረቱል ካህፍ",
-    "slug": "zam-qaswat-al-qalb-abufeysol",
+    "name": "መሳኢሉል ጃሂሊያ 2",
+    "slug": "masail-jahiliyyah-2-abu-ametillah",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "quranasmahuda",
+    "scheme": "masailjahiliyyah2",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "runtimeVersion": "1.0.0",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.quranmushaf.asmahuda",
+      "bundleIdentifier": "com.masailjahiliyyah2.abuametillah",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -21,11 +21,11 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0C3923",
+        "backgroundColor": "#0A321E",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.quranmushaf.asmahuda",
+      "package": "com.masailjahiliyyah2.abuametillah",
       "permissions": [
         "WAKE_LOCK",
         "FOREGROUND_SERVICE",
@@ -45,11 +45,11 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
+          "imageWidth": 260,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
+          "backgroundColor": "#0A321E",
           "dark": {
-            "backgroundColor": "#000000"
+            "backgroundColor": "#0A321E"
           }
         }
       ],
@@ -71,7 +71,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "ef586ba0-2272-4d83-80a5-3ced42e7c6a4"
+        "projectId": "62bba063-6677-4381-979c-5d74bd686236"
       }
     },
     "owner": "sualih"

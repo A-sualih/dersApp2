@@ -66,7 +66,7 @@ export default function PdfViewer() {
     );
 
     const displayPdfName = mapping?.pdfName || name || 'አል-ቁርአን አል-ከሪም (ሙስሐፍ).pdf';
-    const pdfKeyToResolve = mapping?.pdfKey || remoteUrl || 'quran';
+    const pdfKeyToResolve = mapping?.pdfKey || remoteUrl || 'jahiliyyah';
     const persistenceKey = `pdf_res_page_${displayPdfName}`;
 
     // Determine initial page from param -> synced mapping -> saved lesson page -> 1

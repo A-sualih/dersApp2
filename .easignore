@@ -140,6 +140,9 @@ android/app/.cxx/
 
 
 
-# Ensure essential app assets are ALWAYS included
+# Ensure essential app assets & bundled offline media are included
 !assets/
 !assets/**
+
+# Active-app media filter
+assets/media/الوجيز في عقيدة السلف الصالح/

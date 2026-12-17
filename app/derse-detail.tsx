@@ -42,20 +42,11 @@ export default function DerseDetailScreen() {
     // The first PDF in the category (used for "open at page" from audio items)
     const categoryPdf = pdfFiles[0] ?? null;
 
-    // Resolve local URI for the category PDF (bundled or downloaded)
+    // Resolve local URI only if already downloaded via FileSystem (avoid eager 20MB download on mount)
     const [pdfLocalUri, setPdfLocalUri] = useState<string | null>(null);
     useEffect(() => {
         if (!categoryPdf) return;
         const resolvePdf = async () => {
-            try {
-                const { getPdfUri } = require('@/src/constants/bundledAssets');
-                const pdfKey = categoryPdf.url || (categoryId?.includes('part2') ? 'part2' : 'part1');
-                const bundled = await getPdfUri(pdfKey);
-                if (bundled) {
-                    setPdfLocalUri(bundled);
-                    return;
-                }
-            } catch (e) {}
             try {
                 const { checkFileExists, getLocalUri } = require('@/src/utils/fileSystem');
                 const exists = await checkFileExists(categoryPdf.name);
