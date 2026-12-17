@@ -1,11 +1,15 @@
 @echo off
+set EAS_NO_VCS=1
+set NODE_TLS_REJECT_UNAUTHORIZED=0
 echo ========================================
-echo DersApp 2024 - Build Script
+echo DersApp 3 - መንሀጁ ሳሊኪን 3 Build Script
 echo ========================================
 echo.
-echo New App Configuration:
-echo - Package ID: com.dersapp.newversion2024
-echo - Version: 2.0.0
+echo App Configuration:
+echo - Package ID: com.menhajalsalikin3
+echo - App Name: መንሀጁ ሳሊኪን 3
+echo - Slug: menhajalsalikin3
+echo - EAS Project ID: 18f108f9-a9fc-4b09-911f-34ea3ccf1da7
 echo.
 echo ========================================
 echo.
@@ -23,9 +27,7 @@ echo 7. Check Build Status
 echo 8. Clear Cache and Reinstall
 echo 9. Exit
 echo.
-
 set /p choice="Enter your choice (1-9): "
-
 if "%choice%"=="1" goto check_login
 if "%choice%"=="2" goto login
 if "%choice%"=="3" goto init

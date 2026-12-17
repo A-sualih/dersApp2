@@ -1,5 +1,7 @@
 import { useAudio } from '@/src/context/AudioContext';
 import { getAudioUri, getPdfUri } from '@/src/constants/bundledAssets';
+import { getLessonPdfMapping } from '@/src/constants/lessonPdfMapping';
+import { useAppStore } from '@/src/store/appStore';
 import { getAudioDuration } from '@/src/utils/audioDurations';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
@@ -46,7 +48,7 @@ const LocalFileProgress: React.FC<ProgressProps> = ({ player, onSeek, accentColo
         typeof status.currentTime === 'number' && !isNaN(status.currentTime)
             ? status.currentTime * 1000
             : 0;
-    
+
     // Use actual duration from player if available, otherwise use pre-calculated
     const actualDuration =
         typeof status.duration === 'number' && !isNaN(status.duration) && status.duration > 0
@@ -140,17 +142,25 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
     const [localUri, setLocalUri] = React.useState<string>('');
 
     const badgeColor = getBadgeColor(index);
-    const lessonNumber = index + 1; // Start from 1 since we have parts 1-20
-    
+    const parsedNumber = parseInt(file.name.replace(/\D/g, ''), 10);
+    const lessonNumber = !isNaN(parsedNumber) && parsedNumber > 0 ? parsedNumber : index + 1;
+
+    const lessonMapping = file.type === 'audio' ? getLessonPdfMapping(file.id) : null;
+    const savedLessonPage = useAppStore((s) => s.getLessonPdfPage(file.id));
+    const resolvedStartPage =
+        file.pdfPage ?? lessonMapping?.startPage ?? savedLessonPage ?? undefined;
+
     // Load asset URI on mount
     React.useEffect(() => {
         const loadUri = async () => {
             try {
                 if (file.type === 'audio') {
-                    const uri = await getAudioUri(lessonNumber);
+                    const lookupKey = file.url || lessonNumber;
+                    const uri = await getAudioUri(lookupKey);
                     setLocalUri(uri);
                 } else {
-                    const uri = await getPdfUri();
+                    const pdfKey = file.url || 'qawaid';
+                    const uri = await getPdfUri(pdfKey);
                     setLocalUri(uri);
                 }
             } catch (error) {
@@ -158,7 +168,7 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
             }
         };
         loadUri();
-    }, [file.type, lessonNumber]);
+    }, [file.type, file.url, lessonNumber]);
 
     // Speeds cycle
     const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -167,15 +177,44 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
         setPlaybackRate(speeds[next]);
     };
 
-    const handleOpenPdf = () => {
-        // Simply navigate to internal PDF viewer
-        // The internal viewer will handle the bundled PDF without needing internet
+    const handleOpenPdf = async () => {
+        let uriToUse = localUri;
+        if (!uriToUse) {
+            try {
+                const pdfKey = file.url || 'qawaid';
+                uriToUse = await getPdfUri(pdfKey);
+            } catch (e) {
+                console.error('Error getting PDF URI:', e);
+            }
+        }
         router.push({
             pathname: '/pdf-viewer',
-            params: { 
-                url: localUri || '', 
-                remoteUrl: '', 
-                name: file.name 
+            params: {
+                url: uriToUse || '',
+                remoteUrl: file.url || '',
+                name: file.name
+            },
+        });
+    };
+
+    const openSyncedPdf = async () => {
+        const pdfKey = lessonMapping?.pdfKey || categoryPdf?.url || 'quran';
+        let uriToUse = pdfLocalUri || '';
+        if (!uriToUse) {
+            try {
+                uriToUse = await getPdfUri(pdfKey);
+            } catch (e) {
+                console.error('Error getting synced PDF URI:', e);
+            }
+        }
+        router.push({
+            pathname: '/pdf-viewer',
+            params: {
+                url: uriToUse,
+                remoteUrl: pdfKey,
+                name: lessonMapping?.pdfName || categoryPdf?.name || 'ኪታብ.pdf',
+                lessonId: file.id,
+                ...(resolvedStartPage ? { targetPage: String(resolvedStartPage) } : {}),
             },
         });
     };
@@ -186,7 +225,23 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
             onPause();
         } else if (onPlay) {
             onPlay(localUri, file.name, undefined, file.id);
+            openSyncedPdf();
         }
+    };
+
+    const handleCardPress = () => {
+        if (file.type === 'pdf') {
+            handleOpenPdf();
+            return;
+        }
+        if (isCurrent && isPlaying) {
+            openSyncedPdf();
+            return;
+        }
+        if (localUri && onPlay) {
+            onPlay(localUri, file.name, undefined, file.id);
+        }
+        openSyncedPdf();
     };
 
     // ── Right-side action ──────────────────────────────────────────────────────
@@ -203,7 +258,7 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
             );
         }
 
-        // Audio — play/pause circle
+        // Audio — Kitab sync button + play/pause circle
         return (
             <View style={styles.audioActions}>
                 {isCurrent && (
@@ -216,6 +271,14 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
                         </Text>
                     </TouchableOpacity>
                 )}
+                <TouchableOpacity
+                    onPress={openSyncedPdf}
+                    style={[styles.kitabBtn, { backgroundColor: badgeColor + '18' }]}
+                    activeOpacity={0.75}
+                    accessibilityLabel="Open Kitab PDF"
+                >
+                    <Ionicons name="book-outline" size={16} color={badgeColor} />
+                </TouchableOpacity>
                 <TouchableOpacity
                     onPress={handleAudioPress}
                     style={[styles.playBtn, { backgroundColor: badgeColor }]}
@@ -235,10 +298,12 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
             </View>
         );
     };
-
     // ── Card ──────────────────────────────────────────────────────────────────
+    const isPdf = file.type === 'pdf';
     return (
-        <View
+        <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={handleCardPress}
             style={[
                 styles.card,
                 isCurrent && { borderColor: badgeColor, borderWidth: 1.5 },
@@ -246,7 +311,11 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
         >
             {/* Number badge */}
             <View style={[styles.badge, { backgroundColor: badgeColor }]}>
-                <Text style={styles.badgeText}>{lessonNumber}</Text>
+                {isPdf ? (
+                    <Ionicons name="book-outline" size={16} color="#fff" />
+                ) : (
+                    <Text style={styles.badgeText}>{lessonNumber}</Text>
+                )}
             </View>
 
             {/* Info */}
@@ -258,7 +327,11 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
                     {file.name.replace(/\.mp3$/i, '').replace(/\.pdf$/i, '')}
                 </Text>
                 <Text style={styles.subtitle}>
-                    جاهز للتشغيل فوراً ⚡
+                    {isPdf
+                        ? 'የኪታቡ ሙሉ ቅጂ 📖'
+                        : resolvedStartPage
+                          ? `ገጽ ${resolvedStartPage} • ኪታብ ጋር ተያይዟል`
+                          : 'جاهز للتشغيل فوراً ⚡'}
                 </Text>
             </View>
 
@@ -276,7 +349,7 @@ export const LocalFileListItem: React.FC<LocalFileListItemProps> = ({
                     />
                 </View>
             )}
-        </View>
+        </TouchableOpacity>
     );
 };
 
@@ -339,6 +412,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 8,
+    },
+    kitabBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     speedChip: {
         paddingHorizontal: 8,

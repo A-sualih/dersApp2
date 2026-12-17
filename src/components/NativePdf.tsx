@@ -1,22 +1,39 @@
-import * as FileSystem from 'expo-file-system/legacy';
-import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { Ionicons } from '@expo/vector-icons';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { openPdfExternally } from '@/src/utils/pdfHelper';
 
 interface NativePdfProps {
     url: string;
     remoteUrl?: string;
     targetPage?: number;
     zoom?: number;
+    viewMode?: 'scroll' | 'mushaf';
     onPageChanged?: (page: number) => void;
+    onLoadComplete?: (totalPages: number) => void;
+    onError?: (message: string) => void;
 }
 
-const NativePdf: React.FC<NativePdfProps> = ({ url, remoteUrl, targetPage = 1, zoom = 1.0, onPageChanged }) => {
+const NativePdf: React.FC<NativePdfProps> = ({
+    url,
+    remoteUrl,
+    targetPage = 1,
+    zoom = 1.0,
+    viewMode = 'mushaf',
+    onPageChanged,
+    onLoadComplete,
+    onError,
+}) => {
     const webViewRef = useRef<WebView>(null);
     const colorScheme = useColorScheme() ?? 'light';
-    const [pdfBase64, setPdfBase64] = useState<string | null>(null);
+    const [hasError, setHasError] = useState(false);
+    const [errorMessage, setErrorMessage] = useState('');
+    const isLoadedRef = useRef(false);
+    const initialPageRef = useRef(Math.max(1, targetPage));
+    const lastProgrammaticPageRef = useRef(Math.max(1, targetPage));
 
     /**
      * Google Drive download links for large files return an HTML virus-scan
@@ -24,10 +41,9 @@ const NativePdf: React.FC<NativePdfProps> = ({ url, remoteUrl, targetPage = 1, z
      * URL with confirm=t to bypass that, or fall back to the preview embed.
      */
     const sanitizeDriveUrl = (rawUrl: string): string => {
-        // Already a local file — leave as-is
-        if (rawUrl.startsWith('file://')) return rawUrl;
+        if (!rawUrl) return '';
+        if (rawUrl.startsWith('file://') || rawUrl.startsWith('content://')) return rawUrl;
 
-        // uc?id=XXX&export=download  →  uc?id=XXX&export=download&confirm=t
         const ucMatch = rawUrl.match(/drive\.google\.com\/uc\?.*id=([^&]+)/);
         if (ucMatch) {
             const fileId = ucMatch[1];
@@ -38,45 +54,87 @@ const NativePdf: React.FC<NativePdfProps> = ({ url, remoteUrl, targetPage = 1, z
     };
 
     const effectiveUrl = sanitizeDriveUrl(url);
+    const effectiveRemoteUrl = remoteUrl ? sanitizeDriveUrl(remoteUrl) : '';
 
+    // Reset load state when PDF source changes
     useEffect(() => {
-        const loadLocalFile = async () => {
-            if (effectiveUrl.startsWith('file://') || effectiveUrl.startsWith('asset://')) {
-                try {
-                    console.log('Loading bundled PDF from:', effectiveUrl);
-                    
-                    // For bundled assets, read as base64
-                    const base64 = await FileSystem.readAsStringAsync(effectiveUrl, {
-                        encoding: FileSystem.EncodingType.Base64,
-                    });
-                    setPdfBase64(base64);
-                    console.log('PDF base64 loaded successfully');
-                } catch (error) {
-                    console.error('Error reading local PDF:', error);
-                    // If local reading fails, try loading the asset directly
-                    setPdfBase64(null);
-                }
-            } else {
-                setPdfBase64(null);
-            }
-        };
-        loadLocalFile();
-    }, [effectiveUrl]);
+        isLoadedRef.current = false;
+        initialPageRef.current = Math.max(1, targetPage);
+        lastProgrammaticPageRef.current = Math.max(1, targetPage);
+        setHasError(false);
+        setErrorMessage('');
+    }, [effectiveUrl, effectiveRemoteUrl]);
 
     // Apply zoom when it changes
     useEffect(() => {
-        if (webViewRef.current) {
-            webViewRef.current?.injectJavaScript(`
+        if (webViewRef.current && !hasError && isLoadedRef.current) {
+            webViewRef.current.injectJavaScript(`
                 if (typeof applyZoom !== "undefined") {
                     applyZoom(${zoom});
                 }
+                true;
             `);
         }
-    }, [zoom]);
+    }, [zoom, hasError]);
 
-    const effectiveRemoteUrl = remoteUrl ? sanitizeDriveUrl(remoteUrl) : '';
+    // Navigate to targetPage programmatically without reloading the WebView
+    useEffect(() => {
+        const safePage = Math.max(1, targetPage);
+        if (
+            webViewRef.current &&
+            !hasError &&
+            isLoadedRef.current &&
+            safePage !== lastProgrammaticPageRef.current
+        ) {
+            lastProgrammaticPageRef.current = safePage;
+            webViewRef.current.injectJavaScript(`
+                if (typeof window.goToPage === "function") {
+                    window.goToPage(${safePage}, true);
+                }
+                true;
+            `);
+        }
+    }, [targetPage, hasError]);
 
-    const htmlContent = `
+    const handleOpenExternal = async () => {
+        await openPdfExternally(effectiveUrl || effectiveRemoteUrl);
+    };
+
+    const handleMessage = (event: any) => {
+        try {
+            const data = JSON.parse(event.nativeEvent.data);
+            if (data.type === 'loaded') {
+                isLoadedRef.current = true;
+                if (typeof data.numPages === 'number' && onLoadComplete) {
+                    onLoadComplete(data.numPages);
+                }
+                // If targetPage changed while PDF was still loading, jump to it now
+                const latestTarget = Math.max(1, targetPage);
+                if (latestTarget !== initialPageRef.current && webViewRef.current) {
+                    lastProgrammaticPageRef.current = latestTarget;
+                    webViewRef.current.injectJavaScript(`
+                        if (typeof window.goToPage === "function") {
+                            window.goToPage(${latestTarget}, false);
+                        }
+                        true;
+                    `);
+                }
+            } else if (data.type === 'page' && onPageChanged) {
+                lastProgrammaticPageRef.current = data.page;
+                onPageChanged(data.page);
+            } else if (data.type === 'error' || data.type === 'pdfjs_missing') {
+                console.warn('PDF WebView reported error:', data);
+                const msg = data.message || 'PDF library could not load offline.';
+                setHasError(true);
+                setErrorMessage(msg);
+                onError?.(msg);
+            }
+        } catch (e) { }
+    };
+
+    const isMushaf = viewMode === 'mushaf';
+
+    const htmlContent = useMemo(() => `
         <!DOCTYPE html>
         <html>
         <head>
@@ -84,163 +142,202 @@ const NativePdf: React.FC<NativePdfProps> = ({ url, remoteUrl, targetPage = 1, z
             <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
             <style>
                 * { margin: 0; padding: 0; box-sizing: border-box; }
-                body { 
-                    background: ${colorScheme === 'dark' ? '#151718' : '#525659'}; 
-                    overflow-x: hidden;
+                html, body {
+                    background: ${colorScheme === 'dark' ? '#151718' : isMushaf ? '#fdf8ec' : '#525659'};
                     font-family: -apple-system, system-ui, sans-serif;
+                    ${isMushaf ? 'width: 100%; height: 100%; overflow: hidden;' : 'overflow-x: hidden;'}
                 }
-                #viewer { 
-                    display: flex; 
-                    flex-direction: column; 
-                    align-items: center;
-                    padding-bottom: 50px;
+                #viewer {
+                    ${isMushaf ? `
+                        display: flex;
+                        flex-direction: row;
+                        direction: rtl;
+                        width: 100vw;
+                        height: 100vh;
+                        overflow-x: auto;
+                        overflow-y: hidden;
+                        scroll-snap-type: x mandatory;
+                        -webkit-overflow-scrolling: touch;
+                        scrollbar-width: none;
+                    ` : `
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        padding-bottom: 50px;
+                    `}
                 }
-                .page-container { 
-                    margin-bottom: 20px; 
-                    box-shadow: 0 4px 12px rgba(0,0,0,0.3); 
-                    background: white; 
-                    width: 100vw; 
-                    display: flex; 
-                    justify-content: center; 
-                    position: relative;
+                #viewer::-webkit-scrollbar { display: none; }
+                .page-container {
+                    ${isMushaf ? `
+                        flex: 0 0 100vw;
+                        width: 100vw;
+                        height: 100vh;
+                        scroll-snap-align: start;
+                        scroll-snap-stop: always;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        position: relative;
+                        background: ${colorScheme === 'dark' ? '#1a1a1b' : '#fdf8ec'};
+                        overflow: hidden;
+                    ` : `
+                        margin-bottom: 20px;
+                        box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+                        background: ${colorScheme === 'dark' ? '#1a1a1b' : 'white'};
+                        width: 100vw;
+                        display: flex;
+                        justify-content: center;
+                        position: relative;
+                    `}
                 }
-                canvas { 
-                    max-width: 100%; 
-                    height: auto !important; 
-                    display: block;
+                canvas {
+                    ${isMushaf ? `
+                        max-width: 100%;
+                        max-height: 100%;
+                        width: auto !important;
+                        height: auto !important;
+                        display: block;
+                        box-shadow: 0 2px 14px rgba(0,0,0,0.12);
+                    ` : `
+                        max-width: 100%;
+                        height: auto !important;
+                        display: block;
+                    `}
                 }
-                #loading { 
-                    color: white; 
-                    text-align: center; 
-                    padding: 40px; 
-                    font-size: 18px;
+                #loading {
+                    color: ${colorScheme === 'dark' ? '#e2e8f0' : isMushaf ? '#1a6b3c' : 'white'};
+                    text-align: center;
+                    padding: 40px 20px;
+                    font-size: 16px;
+                    font-weight: 600;
                 }
-                .page-label { 
-                    position: absolute; 
-                    top: 10px; 
-                    left: 10px; 
-                    background: rgba(0,0,0,0.5); 
-                    color: white; 
-                    padding: 2px 8px; 
-                    border-radius: 4px; 
-                    font-size: 12px; 
+                .page-label {
+                    position: absolute;
+                    bottom: ${isMushaf ? '10px' : 'auto'};
+                    top: ${isMushaf ? 'auto' : '10px'};
+                    left: 12px;
+                    background: rgba(26, 107, 60, 0.78);
+                    color: white;
+                    padding: 3px 9px;
+                    border-radius: 10px;
+                    font-size: 11px;
+                    font-weight: 700;
                     z-index: 10;
+                    pointer-events: none;
                 }
             </style>
         </head>
         <body>
-            <div id="loading">Loading PDF...</div>
+            <div id="loading">Loading Mushaf...</div>
             <div id="viewer"></div>
             <script>
                 const pdfUrl = "${effectiveUrl}";
-                const pdfBase64 = ${pdfBase64 ? JSON.stringify(pdfBase64) : 'null'};
-                const targetPage = ${targetPage};
+                const fallbackUrl = "${effectiveRemoteUrl}";
+                const initialTargetPage = ${initialPageRef.current};
                 const isDark = ${colorScheme === 'dark'};
+                const isMushaf = ${isMushaf};
                 
                 let pdfDoc = null;
                 let baseScale = 1.0;
                 let pageTotalHeight = 0;
                 let renderedPages = new Set();
                 let observer = null;
-
-                pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+                let lastSentPage = initialTargetPage;
+                let programmaticScrollUntil = 0;
 
                 async function loadPdf() {
-                    // Check if pdfjsLib loaded successfully
                     if (typeof pdfjsLib === 'undefined') {
-                        document.getElementById('loading').innerHTML = 
-                            '<div style="color: white; padding: 20px; text-align: center;">' +
-                            '<h2>⚠️ Offline Mode</h2>' +
-                            '<p style="margin-top: 10px;">PDF.js library could not load.</p>' +
-                            '<p>Please connect to internet to view this PDF.</p>' +
-                            '</div>';
+                        if (window.ReactNativeWebView) {
+                            window.ReactNativeWebView.postMessage(JSON.stringify({ 
+                                type: 'pdfjs_missing', 
+                                message: 'PDF.js library offline' 
+                            }));
+                        }
+                        return;
+                    }
+
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = '';
+
+                    const urlToTry = pdfUrl || fallbackUrl;
+                    if (!urlToTry) {
+                        if (window.ReactNativeWebView) {
+                            window.ReactNativeWebView.postMessage(JSON.stringify({ 
+                                type: 'error', 
+                                message: 'No PDF URL available' 
+                            }));
+                        }
                         return;
                     }
 
                     try {
-                        let loadingTask;
-                        
-                        if (pdfBase64) {
-                            console.log('Loading PDF from Base64 data');
-                            const binaryString = atob(pdfBase64);
-                            const bytes = new Uint8Array(binaryString.length);
-                            for (let i = 0; i < binaryString.length; i++) {
-                                bytes[i] = binaryString.charCodeAt(i);
-                            }
-                            loadingTask = pdfjsLib.getDocument({ data: bytes });
-                        } else {
-                            console.log('Loading PDF from URL:', pdfUrl);
-                            loadingTask = pdfjsLib.getDocument({
-                                url: pdfUrl,
-                                disableRange: true,
-                                disableAutoFetch: true
-                            });
-                        }
+                        const loadingTask = pdfjsLib.getDocument({
+                            url: urlToTry,
+                            disableRange: true,
+                            disableAutoFetch: true,
+                            isEvalSupported: false
+                        });
                         
                         pdfDoc = await loadingTask.promise;
-                        console.log('PDF loaded successfully, pages:', pdfDoc.numPages);
-                        document.getElementById('loading').style.display = 'none';
+                        const loadingEl = document.getElementById('loading');
+                        if (loadingEl) loadingEl.style.display = 'none';
                         await setupViewer();
                     } catch (e) {
-                        console.error('PDF loading error:', e);
-                        
-                        // Fallback to remote if first attempt fails
-                        const remoteUrl = "${effectiveRemoteUrl}";
-                        if (remoteUrl && remoteUrl !== "undefined" && pdfUrl !== remoteUrl && !pdfBase64) {
-                            console.log('Falling back to remote URL:', remoteUrl);
-                            document.getElementById('loading').innerText = 'Local load failed. Fetching remote...';
-                            
+                        if (fallbackUrl && fallbackUrl !== urlToTry) {
                             try {
                                 const fallbackTask = pdfjsLib.getDocument({
-                                    url: remoteUrl,
+                                    url: fallbackUrl,
                                     disableRange: true,
                                     disableAutoFetch: true
                                 });
                                 pdfDoc = await fallbackTask.promise;
-                                document.getElementById('loading').style.display = 'none';
+                                const loadingEl = document.getElementById('loading');
+                                if (loadingEl) loadingEl.style.display = 'none';
                                 await setupViewer();
                                 return;
-                            } catch (fallbackError) {
-                                console.error('Fallback failed:', fallbackError);
-                            }
+                            } catch (fallbackError) {}
                         }
 
-                        if (e.name === 'InvalidPDFException') {
-                            document.getElementById('loading').innerHTML = 
-                                '<div style="color: white; padding: 20px;">❌ Error: Invalid PDF file</div>';
-                        } else {
-                            document.getElementById('loading').innerHTML = 
-                                '<div style="color: white; padding: 20px;">' +
-                                '<p>❌ Error loading PDF</p>' +
-                                '<p style="font-size: 12px; margin-top: 10px;">' + e.message + '</p>' +
-                                '</div>';
+                        if (window.ReactNativeWebView) {
+                            window.ReactNativeWebView.postMessage(JSON.stringify({ 
+                                type: 'error', 
+                                message: e.message || 'Error parsing PDF' 
+                            }));
                         }
                     }
                 }
 
                 async function setupViewer() {
                     const viewer = document.getElementById('viewer');
-                    if (!viewer) return;
+                    if (!viewer || !pdfDoc) return;
                     viewer.innerHTML = '';
                     renderedPages = new Set();
 
                     const firstPage = await pdfDoc.getPage(1);
                     const unscaledViewport = firstPage.getViewport({ scale: 1.0 });
-                    baseScale = window.innerWidth / unscaledViewport.width;
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                    if (isMushaf) {
+                        const fitW = window.innerWidth / unscaledViewport.width;
+                        const fitH = window.innerHeight / unscaledViewport.height;
+                        baseScale = Math.min(fitW, fitH) * dpr;
+                    } else {
+                        baseScale = (window.innerWidth / unscaledViewport.width) * dpr;
+                    }
                     
-                    const pageHeight = unscaledViewport.height * baseScale;
+                    const pageHeight = unscaledViewport.height * (window.innerWidth / unscaledViewport.width);
                     pageTotalHeight = pageHeight + 20;
 
                     for (let i = 1; i <= pdfDoc.numPages; i++) {
                         const container = document.createElement('div');
                         container.className = 'page-container';
-                        container.style.height = pageHeight + 'px';
+                        if (!isMushaf) {
+                            container.style.height = pageHeight + 'px';
+                        }
                         container.id = 'page-' + i;
-                        if (isDark) container.style.background = '#1a1a1b';
                         
                         const label = document.createElement('div');
                         label.className = 'page-label';
-                        label.innerText = 'Page ' + i;
+                        label.innerText = 'صفحة ' + i;
                         container.appendChild(label);
                         
                         viewer.appendChild(container);
@@ -249,34 +346,97 @@ const NativePdf: React.FC<NativePdfProps> = ({ url, remoteUrl, targetPage = 1, z
                     observer = new IntersectionObserver((entries) => {
                         entries.forEach(entry => {
                             if (entry.isIntersecting) {
-                                const pageNum = parseInt(entry.target.id.split('-')[1]);
+                                const pageNum = parseInt(entry.target.id.split('-')[1], 10);
                                 renderPage(pageNum);
                             }
                         });
-                    }, { rootMargin: '600px 0px' });
+                    }, {
+                        root: isMushaf ? viewer : null,
+                        rootMargin: isMushaf ? '0px 100% 0px 100%' : '600px 0px'
+                    });
 
                     document.querySelectorAll('.page-container').forEach(el => observer.observe(el));
 
-                    // Scroll to target page
-                    const targetY = (targetPage - 1) * pageTotalHeight;
-                    window.scrollTo(0, targetY);
+                    const clampedInitial = Math.min(Math.max(initialTargetPage, 1), pdfDoc.numPages);
+                    programmaticScrollUntil = Date.now() + 500;
+                    lastSentPage = clampedInitial;
 
-                    // Track current page
-                    let lastSentPage = targetPage;
-                    window.addEventListener('scroll', () => {
-                        const pageIndex = Math.floor((window.scrollY + window.innerHeight/3) / pageTotalHeight) + 1;
-                        const bounded = Math.min(Math.max(pageIndex, 1), pdfDoc.numPages);
-                        if (bounded !== lastSentPage) {
-                            lastSentPage = bounded;
-                            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'page', page: bounded }));
+                    if (isMushaf) {
+                        const targetEl = document.getElementById('page-' + clampedInitial);
+                        if (targetEl) {
+                            targetEl.scrollIntoView({ behavior: 'auto', inline: 'start', block: 'nearest' });
                         }
-                    }, { passive: true });
+                        let scrollTimeout = null;
+                        viewer.addEventListener('scroll', () => {
+                            if (Date.now() < programmaticScrollUntil) return;
+                            if (scrollTimeout) clearTimeout(scrollTimeout);
+                            scrollTimeout = setTimeout(() => {
+                                const centerEl = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+                                const pageEl = centerEl ? centerEl.closest('.page-container') : null;
+                                if (pageEl && pageEl.id) {
+                                    const p = parseInt(pageEl.id.split('-')[1], 10);
+                                    if (!isNaN(p) && p !== lastSentPage) {
+                                        lastSentPage = p;
+                                        if (window.ReactNativeWebView) {
+                                            window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'page', page: p }));
+                                        }
+                                    }
+                                }
+                            }, 80);
+                        }, { passive: true });
+                    } else {
+                        const targetY = (clampedInitial - 1) * pageTotalHeight;
+                        window.scrollTo(0, targetY);
+                        window.addEventListener('scroll', () => {
+                            if (Date.now() < programmaticScrollUntil) return;
+                            const pageIndex = Math.floor((window.scrollY + window.innerHeight/3) / pageTotalHeight) + 1;
+                            const bounded = Math.min(Math.max(pageIndex, 1), pdfDoc.numPages);
+                            if (bounded !== lastSentPage) {
+                                lastSentPage = bounded;
+                                if (window.ReactNativeWebView) {
+                                    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'page', page: bounded }));
+                                }
+                            }
+                        }, { passive: true });
+                    }
                     
-                    renderPage(targetPage);
+                    renderPage(clampedInitial);
+                    if (clampedInitial + 1 <= pdfDoc.numPages) renderPage(clampedInitial + 1);
+                    if (clampedInitial - 1 >= 1) renderPage(clampedInitial - 1);
+
+                    if (window.ReactNativeWebView) {
+                        window.ReactNativeWebView.postMessage(JSON.stringify({
+                            type: 'loaded',
+                            numPages: pdfDoc.numPages,
+                            currentPage: clampedInitial
+                        }));
+                    }
                 }
 
+                window.goToPage = function(pageNum, smooth) {
+                    if (!pdfDoc) return;
+                    const clamped = Math.min(Math.max(parseInt(pageNum, 10) || 1, 1), pdfDoc.numPages);
+                    programmaticScrollUntil = Date.now() + 600;
+                    lastSentPage = clamped;
+                    if (isMushaf) {
+                        const targetEl = document.getElementById('page-' + clamped);
+                        if (targetEl) {
+                            targetEl.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'start', block: 'nearest' });
+                        }
+                    } else if (pageTotalHeight) {
+                        const targetY = (clamped - 1) * pageTotalHeight;
+                        window.scrollTo({
+                            top: targetY,
+                            behavior: smooth ? 'smooth' : 'auto'
+                        });
+                    }
+                    renderPage(clamped);
+                    if (clamped + 1 <= pdfDoc.numPages) renderPage(clamped + 1);
+                    if (clamped - 1 >= 1) renderPage(clamped - 1);
+                };
+
                 async function renderPage(pageNum) {
-                    if (renderedPages.has(pageNum)) return;
+                    if (renderedPages.has(pageNum) || !pdfDoc) return;
                     renderedPages.add(pageNum);
                     
                     try {
@@ -303,32 +463,54 @@ const NativePdf: React.FC<NativePdfProps> = ({ url, remoteUrl, targetPage = 1, z
                     const viewer = document.getElementById('viewer');
                     if (viewer) {
                         viewer.style.transform = 'scale(' + zoomLevel + ')';
-                        viewer.style.transformOrigin = 'top center';
+                        viewer.style.transformOrigin = isMushaf ? 'center center' : 'top center';
                     }
-                    document.body.style.width = (100 * zoomLevel) + 'vw';
+                    if (!isMushaf) {
+                        document.body.style.width = (100 * zoomLevel) + 'vw';
+                    }
                 };
 
-                // Start loading after a short delay to ensure scripts are ready
-                setTimeout(loadPdf, 100);
+                setTimeout(loadPdf, 150);
             </script>
         </body>
         </html>
-    `;
+    `, [effectiveUrl, effectiveRemoteUrl, colorScheme, isMushaf]);
 
-    const handleMessage = (event: any) => {
-        try {
-            const data = JSON.parse(event.nativeEvent.data);
-            if (data.type === 'page' && onPageChanged) {
-                onPageChanged(data.page);
-            }
-        } catch (e) { }
-    };
+    if (hasError) {
+        return (
+            <View style={[styles.errorContainer, { backgroundColor: colorScheme === 'dark' ? '#151718' : '#f8fafc' }]}>
+                <Ionicons name="document-text-outline" size={64} color="#1a6b3c" />
+                <Text style={[styles.errorTitle, { color: colorScheme === 'dark' ? '#fff' : '#111' }]}>
+                    ኪታቡን በስልክዎ መተግበሪያ ይክፈቱ
+                </Text>
+                <Text style={styles.errorSubtext}>
+                    ኪታቡ (PDF) በስልክዎ ባለው ማንኛውም PDF መመልከቻ (Google PDF Viewer፣ Adobe ወዘተ) በቀላሉና በጥራት ይከፈታል።
+                </Text>
+                <TouchableOpacity
+                    style={styles.openExternalBtn}
+                    onPress={handleOpenExternal}
+                    activeOpacity={0.8}
+                >
+                    <Ionicons name="open-outline" size={20} color="#fff" style={{ marginRight: 8 }} />
+                    <Text style={styles.openExternalText}>ኪታቡን ክፈት (Open PDF)</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                    style={styles.retryBtn}
+                    onPress={() => setHasError(false)}
+                    activeOpacity={0.7}
+                >
+                    <Ionicons name="refresh-outline" size={16} color="#1a6b3c" style={{ marginRight: 4 }} />
+                    <Text style={styles.retryText}>እንደገና ሞክር (Retry)</Text>
+                </TouchableOpacity>
+            </View>
+        );
+    }
 
     return (
         <View style={styles.container}>
             <WebView
                 ref={webViewRef}
-                source={{ html: htmlContent, baseUrl: '' }}
+                source={{ html: htmlContent, baseUrl: 'file:///' }}
                 style={styles.webview}
                 onMessage={handleMessage}
                 originWhitelist={['*']}
@@ -353,6 +535,56 @@ const styles = StyleSheet.create({
     },
     webview: {
         flex: 1,
+    },
+    errorContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: 24,
+    },
+    errorTitle: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        marginTop: 16,
+        textAlign: 'center',
+    },
+    errorSubtext: {
+        fontSize: 14,
+        color: '#666',
+        textAlign: 'center',
+        marginTop: 8,
+        lineHeight: 22,
+        maxWidth: 320,
+    },
+    openExternalBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#1a6b3c',
+        paddingHorizontal: 24,
+        paddingVertical: 14,
+        borderRadius: 12,
+        marginTop: 24,
+        shadowColor: '#1a6b3c',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    openExternalText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    retryBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 16,
+        padding: 8,
+    },
+    retryText: {
+        color: '#1a6b3c',
+        fontSize: 14,
+        fontWeight: '500',
     },
 });
 

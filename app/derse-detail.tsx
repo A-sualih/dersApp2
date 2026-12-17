@@ -28,7 +28,7 @@ export default function DerseDetailScreen() {
     const [noteFile, setNoteFile] = useState<DriveFile | null>(null);
     const [activeTab, setActiveTab] = useState<TabType>('audio');
 
-    const category = CATEGORIES.find(c => c.id === categoryId);
+    const category = CATEGORIES.find(c => c.id === categoryId) || CATEGORIES[0];
 
     const audioFiles = useMemo(
         () => (category?.files ?? []).filter(f => f.type === 'audio'),
@@ -42,14 +42,27 @@ export default function DerseDetailScreen() {
     // The first PDF in the category (used for "open at page" from audio items)
     const categoryPdf = pdfFiles[0] ?? null;
 
-    // Resolve local URI for the category PDF (if downloaded)
+    // Resolve local URI for the category PDF (bundled or downloaded)
     const [pdfLocalUri, setPdfLocalUri] = useState<string | null>(null);
     useEffect(() => {
         if (!categoryPdf) return;
-        const { checkFileExists, getLocalUri } = require('@/src/utils/fileSystem');
-        checkFileExists(categoryPdf.name).then((exists: boolean) => {
-            if (exists) setPdfLocalUri(getLocalUri(categoryPdf.name));
-        });
+        const resolvePdf = async () => {
+            try {
+                const { getPdfUri } = require('@/src/constants/bundledAssets');
+                const pdfKey = categoryPdf.url || (categoryId?.includes('part2') ? 'part2' : 'part1');
+                const bundled = await getPdfUri(pdfKey);
+                if (bundled) {
+                    setPdfLocalUri(bundled);
+                    return;
+                }
+            } catch (e) {}
+            try {
+                const { checkFileExists, getLocalUri } = require('@/src/utils/fileSystem');
+                const exists = await checkFileExists(categoryPdf.name);
+                if (exists) setPdfLocalUri(getLocalUri(categoryPdf.name));
+            } catch (e) {}
+        };
+        resolvePdf();
     }, [categoryPdf]);
 
     const displayedFiles = activeTab === 'audio' ? audioFiles : pdfFiles;
@@ -72,12 +85,20 @@ export default function DerseDetailScreen() {
         // Switch to audio tab so the file is visible
         setActiveTab('audio');
 
-        // Check if the file is downloaded and play it
+        // Check if the file is downloaded and play it, or use bundled asset
         const { checkFileExists, getLocalUri } = require('@/src/utils/fileSystem');
-        checkFileExists(targetFile.name).then((exists: boolean) => {
+        checkFileExists(targetFile.name).then(async (exists: boolean) => {
             if (exists) {
                 const localUri = getLocalUri(targetFile.name);
                 playSound(localUri, targetFile.name, category?.files, targetFile.id);
+            } else {
+                const { getAudioUri } = require('@/src/constants/bundledAssets');
+                const parsedNum = parseInt(targetFile.name.replace(/\D/g, ''), 10);
+                const partNum = !isNaN(parsedNum) && parsedNum > 0 ? parsedNum : (parseInt(targetFile.id.replace(/\D/g, ''), 10) || 1);
+                const localUri = await getAudioUri(partNum);
+                if (localUri) {
+                    playSound(localUri, targetFile.name, category?.files, targetFile.id);
+                }
             }
         });
     }, [fileId]);
@@ -125,7 +146,7 @@ export default function DerseDetailScreen() {
                                 {category.title}
                             </Text>
                             <Text style={styles.categoryMeta}>
-                                {category.files.length} ረሃዲቅ
+                                {audioFiles.length} ድምፅ
                                 {category.description ? ` • ${category.description}` : ''}
                             </Text>
                         </View>

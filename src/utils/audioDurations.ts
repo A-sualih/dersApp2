@@ -1,44 +1,40 @@
 /**
- * Pre-calculated durations for audio files 1-25
+ * Pre-calculated durations for audio files 1-21 (አልሙእተቀዱ ሶሂህወልጀማዐህ)
  * These are hardcoded to show immediately without loading audio files
- * Update these values if you change the audio files
+ * Estimated from file sizes at ~128kbps (16000 bytes/sec)
  */
 
-// Duration in milliseconds for each audio file (parts 1-25)
+// Duration in milliseconds for each audio file (parts 1-21)
 const AUDIO_DURATIONS: Record<number, number> = {
-  1: 2700000, // 45:00 (placeholder - update with actual duration)
-  2: 2700000, // 45:00 (placeholder)
-  3: 2700000, // 45:00 (placeholder)
-  4: 2700000, // 45:00 (placeholder)
-  5: 2700000, // 45:00 (placeholder)
-  6: 2700000, // 45:00 (placeholder)
-  7: 2700000, // 45:00 (placeholder)
-  8: 2700000, // 45:00 (placeholder)
-  9: 2700000, // 45:00 (placeholder)
-  10: 2700000, // 45:00 (placeholder)
-  11: 2700000, // 45:00 (placeholder)
-  12: 2700000, // 45:00 (placeholder)
-  13: 2700000, // 45:00 (placeholder)
-  14: 2700000, // 45:00 (placeholder)
-  15: 2700000, // 45:00 (placeholder)
-  16: 2700000, // 45:00 (placeholder)
-  17: 2700000, // 45:00 (placeholder)
-  18: 2700000, // 45:00 (placeholder)
-  19: 2700000, // 45:00 (placeholder)
-  20: 2700000, // 45:00 (placeholder)
-  21: 2700000, // 45:00 (placeholder)
-  22: 2700000, // 45:00 (placeholder)
-  23: 2700000, // 45:00 (placeholder)
-  24: 2700000, // 45:00 (placeholder)
-  25: 2700000, // 45:00 (placeholder)
+  1: 612963, // ~10.2 min
+  2: 660852, // ~11.0 min
+  3: 557093, // ~9.3 min
+  4: 596349, // ~9.9 min
+  5: 562383, // ~9.4 min
+  6: 586266, // ~9.8 min
+  7: 605466, // ~10.1 min
+  8: 583464, // ~9.7 min
+  9: 628186, // ~10.5 min
+  10: 632267, // ~10.5 min
+  11: 397635, // ~6.6 min
+  12: 505920, // ~8.4 min
+  13: 401586, // ~6.7 min
+  14: 604930, // ~10.1 min
+  15: 509975, // ~8.5 min
+  16: 425280, // ~7.1 min
+  17: 465893, // ~7.8 min
+  18: 516584, // ~8.6 min
+  19: 629172, // ~10.5 min
+  20: 453668, // ~7.6 min
+  21: 2352763, // ~39.2 min
 };
 
 /**
  * Get the pre-calculated duration for an audio file by part number
- * Returns duration in milliseconds, or 0 if not found
+ * Returns duration in milliseconds, or 600000 (10m) fallback
  */
 export function getAudioDuration(partNumber: number): number {
-  return AUDIO_DURATIONS[partNumber] || 0;
+  return AUDIO_DURATIONS[partNumber] || 600000;
 }
 
 /**

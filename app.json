@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "አቂደቱ ጡሃውያ",
-    "slug": "aqidatu-tahawiya-app",
+    "name": "ቁርዐን ዐስማ ሁዳ ከ ሱረቱል ፋቲሃ - ሱረቱል ካህፍ",
+    "slug": "zam-qaswat-al-qalb-abufeysol",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "aqidatutahawiya",
+    "scheme": "quranasmahuda",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "runtimeVersion": "1.0.0",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.aqidatutahawiya.app",
+      "bundleIdentifier": "com.quranmushaf.asmahuda",
       "infoPlist": {
         "UIBackgroundModes": [
           "audio",
@@ -21,17 +21,18 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0C3923",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.aqidatutahawiya.app",
+      "package": "com.quranmushaf.asmahuda",
       "permissions": [
         "WAKE_LOCK",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS"
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
       ]
     },
     "web": {
@@ -65,11 +66,14 @@
       "expo-asset"
     ],
     "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+      "typedRoutes": true
     },
     "extra": {
-      "router": {}
-    }
+      "router": {},
+      "eas": {
+        "projectId": "ef586ba0-2272-4d83-80a5-3ced42e7c6a4"
+      }
+    },
+    "owner": "sualih"
   }
 }

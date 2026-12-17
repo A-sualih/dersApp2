@@ -1,18 +1,22 @@
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { getLessonPdfMapping } from '@/src/constants/lessonPdfMapping';
 import { useAudio } from '@/src/context/AudioContext';
+import { useAppStore } from '@/src/store/appStore';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 import { useAudioPlayerStatus, type AudioPlayer } from 'expo-audio';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { usePathname, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { ActivityIndicator, FlatList, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export const MiniPlayer: React.FC = () => {
     const { player, currentUri } = useAudio();
+    const pathname = usePathname();
 
-    if (!currentUri || !player) return null;
+    if (!currentUri || !player || pathname === '/pdf-viewer') return null;
 
     return <MiniPlayerContent player={player} />;
 };
@@ -41,6 +45,25 @@ const MiniPlayerContent: React.FC<{ player: AudioPlayer }> = ({ player }) => {
     const colorScheme = useColorScheme() ?? 'light';
     const theme = Colors[colorScheme];
     const [showTrackList, setShowTrackList] = useState(false);
+    const router = useRouter();
+    const getLessonPdfPage = useAppStore((s) => s.getLessonPdfPage);
+
+    const handleOpenKitab = () => {
+        const mapping = getLessonPdfMapping(currentFileId);
+        const savedPage = currentFileId ? getLessonPdfPage(currentFileId) : null;
+        const targetPage = mapping?.startPage ?? savedPage ?? undefined;
+
+        router.push({
+            pathname: '/pdf-viewer',
+            params: {
+                url: '',
+                remoteUrl: mapping?.pdfKey || 'quran',
+                name: mapping?.pdfName || 'ኪታብ.pdf',
+                ...(currentFileId ? { lessonId: currentFileId } : {}),
+                ...(targetPage ? { targetPage: String(targetPage) } : {}),
+            },
+        });
+    };
 
     // Define audioFiles for the list modal from the current queue
     const audioFiles = currentQueue.filter(file => file.type === 'audio');
@@ -127,6 +150,14 @@ const MiniPlayerContent: React.FC<{ player: AudioPlayer }> = ({ player }) => {
                     </View>
 
                     <View style={styles.headerButtons}>
+                        <TouchableOpacity
+                            onPress={handleOpenKitab}
+                            style={styles.iconBtn}
+                            activeOpacity={0.7}
+                            accessibilityLabel="Open Kitab PDF"
+                        >
+                            <Ionicons name="book-outline" size={19} color={SECONDARY_TEXT_COLOR} />
+                        </TouchableOpacity>
                         <TouchableOpacity
                             onPress={handleSpeedCycle}
                             style={styles.speedBtn}

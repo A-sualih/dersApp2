@@ -1,15 +1,19 @@
-# DersApp 2024 Build Script
+# DersApp 2 Build Script
 # PowerShell version for better error handling
+$env:EAS_NO_VCS = "1"
+$env:NODE_TLS_REJECT_UNAUTHORIZED = "0"
 
 function Show-Menu {
     Clear-Host
     Write-Host "========================================" -ForegroundColor Cyan
-    Write-Host "DersApp 2024 - Build Script" -ForegroundColor Cyan
+    Write-Host "DersApp 2 - መንሀጁ ሳሊኪን Build Script" -ForegroundColor Cyan
     Write-Host "========================================" -ForegroundColor Cyan
     Write-Host ""
-    Write-Host "New App Configuration:" -ForegroundColor Yellow
-    Write-Host "- Package ID: com.dersapp.newversion2024" -ForegroundColor White
-    Write-Host "- Version: 2.0.0" -ForegroundColor White
+    Write-Host "App Configuration:" -ForegroundColor Yellow
+    Write-Host "- Package ID: com.menhajalsalikin" -ForegroundColor White
+    Write-Host "- App Name: መንሀጁ ሳሊኪን" -ForegroundColor White
+    Write-Host "- Slug: menhajalsalikin" -ForegroundColor White
+    Write-Host "- EAS Project ID: e8047d29-c455-44b7-8611-30c1f89c6a64" -ForegroundColor White
     Write-Host ""
     Write-Host "========================================" -ForegroundColor Cyan
     Write-Host ""

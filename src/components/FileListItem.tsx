@@ -140,7 +140,8 @@ export const FileListItem: React.FC<FileListItemProps> = ({
     const { player, playbackRate, setPlaybackRate } = useAudio();
 
     const badgeColor = getBadgeColor(index);
-    const lessonNumber = index + 1;
+    const parsedNumber = parseInt(file.name.replace(/\D/g, ''), 10);
+    const lessonNumber = !isNaN(parsedNumber) && parsedNumber > 0 ? parsedNumber : index + 36;
 
     // Speeds cycle
     const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -183,7 +184,7 @@ export const FileListItem: React.FC<FileListItemProps> = ({
     const getLessonNumber = (): number => {
         if (file.pdfPage && file.pdfPage > 0) return file.pdfPage;
         const match = file.name.match(/(\d+)(?:\.\w+)?$/);
-        return match ? parseInt(match[1], 10) : index + 1;
+        return match ? parseInt(match[1], 10) : index + 36;
     };
 
     /** Open the category PDF at the page matching this audio lesson number */

@@ -1,12 +1,10 @@
 {
   "expo": {
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.0.0",
     "updates": {
       "enabled": true,
       "fallbackToCacheTimeout": 0,
-      "url": "https://u.expo.dev/9c73d4f7-915e-4f42-a950-64a69d27a37d"
+      "url": "https://u.expo.dev/18f108f9-a9fc-4b09-911f-34ea3ccf1da7"
     }
   }
 }

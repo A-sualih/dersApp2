@@ -245,12 +245,22 @@ export const AudioProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         const nextIndex = (currentIndex + 1) % audioFiles.length;
         const nextFile = audioFiles[nextIndex];
 
+        const { getAudioUriSync } = require('../constants/bundledAssets');
+        let playUrl = '';
+        if (nextFile.url) {
+            playUrl = getAudioUriSync(nextFile.url);
+        }
+        if (!playUrl) {
+            const partNum = parseInt(nextFile.name.replace(/\D/g, ''), 10) || (nextIndex + 1);
+            playUrl = getAudioUriSync(partNum);
+        }
+
         saveCurrentProgressNow();
         // Reset duration immediately so UI shows loading instead of stale/undefined value
         store.setDuration(0);
         store.setIsLoading(true);
         pendingSeekMs.current = null;
-        playSound(nextFile.url, nextFile.name, store.queue, nextFile.id);
+        playSound(playUrl, nextFile.name, store.queue, nextFile.id);
     };
 
     const previousTrack = async () => {
@@ -266,12 +276,22 @@ export const AudioProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         const prevIndex = (currentIndex - 1 + audioFiles.length) % audioFiles.length;
         const prevFile = audioFiles[prevIndex];
 
+        const { getAudioUriSync } = require('../constants/bundledAssets');
+        let playUrl = '';
+        if (prevFile.url) {
+            playUrl = getAudioUriSync(prevFile.url);
+        }
+        if (!playUrl) {
+            const partNum = parseInt(prevFile.name.replace(/\D/g, ''), 10) || (prevIndex + 1);
+            playUrl = getAudioUriSync(partNum);
+        }
+
         saveCurrentProgressNow();
         // Reset duration immediately so UI shows loading instead of stale/undefined value
         store.setDuration(0);
         store.setIsLoading(true);
         pendingSeekMs.current = null;
-        playSound(prevFile.url, prevFile.name, store.queue, prevFile.id);
+        playSound(playUrl, prevFile.name, store.queue, prevFile.id);
     };
 
     const setPlaybackRate = async (rate: number) => {

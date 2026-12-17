@@ -112,20 +112,22 @@ export default function App() {
         [searchQuery, allTracks]
     );
 
-    const handleRecentPress = useCallback((item: RecentItem) => {
+    const handleRecentPress = useCallback(async (item: RecentItem) => {
         if (item.type === 'pdf') {
-            // Find the local URI if downloaded, otherwise use remote URL
-            const { checkFileExists, getLocalUri } = require('@/src/utils/fileSystem');
-            checkFileExists(item.name).then((exists: boolean) => {
-                const localUri = exists ? getLocalUri(item.name) : null;
-                router.push({
-                    pathname: '/pdf-viewer',
-                    params: {
-                        url: localUri ?? item.url,
-                        remoteUrl: item.url,
-                        name: item.name,
-                    },
-                });
+            let localUri: string | null = null;
+            try {
+                const { getPdfUri } = require('@/src/constants/bundledAssets');
+                localUri = await getPdfUri(item.url || 'part1');
+            } catch (e) {
+                console.error('Error getting bundled PDF URI:', e);
+            }
+            router.push({
+                pathname: '/pdf-viewer',
+                params: {
+                    url: localUri || item.url || '',
+                    remoteUrl: item.url || '',
+                    name: item.name,
+                },
             });
         } else {
             // Audio — open the category detail and auto-play the specific file

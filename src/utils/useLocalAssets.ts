@@ -2,124 +2,50 @@ import { Asset } from 'expo-asset';
 import { useEffect, useState } from 'react';
 
 // Import all local assets statically (Metro requires this)
-const pdfAsset = require('../../assets/media/pdf/አቂደቱ ጡሃዉያ.pdf');
+const pdfAsset = require('../../assets/media/pdf/عقيدة_أهل_السنة_والجماعة_ابن_عثيمين_1.pdf');
 
-// Static imports for all audio files - አቂደቱ ጡሃውያ (sorted by number 1-32)
+// Static imports for all audio files - አልሙእተቀዱ ሶሂህወልጀማዐህ (ክፍል 1-21)
 const audioModules = [
-  require('../../assets/media/audio/አቂደቱ ጡሐውያ 1.mp3'),          // 001
-  require('../../assets/media/audio/አቂደቱ ጦሃውያ 2.mp3'),          // 002
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 3.mp3'),          // 003
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 4.mp3'),          // 004
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 5.mp3'),          // 005
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 6.mp3'),          // 006
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 7.mp3'),          // 007
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 8.mp3'),          // 008
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 9.mp3'),          // 009
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 10.mp3'),         // 010
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 11.mp3'),         // 011
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 12.mp3'),         // 012
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 13.mp3'),         // 013
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 14.mp3'),         // 014
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 15.mp3'),         // 015
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 16.mp3'),         // 016
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 17.mp3'),         // 017
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 18.mp3'),         // 018
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 19.mp3'),         // 019
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 20.mp3'),         // 020
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 21.mp3'),         // 021
-  require('../../assets/media/audio/አቂደቱ ጡሃዉያ 22.mp3'),         // 022
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 23.mp3'),         // 023
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 24.mp3'),         // 024
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 25.mp3'),         // 025
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 26.mp3'),         // 026
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 27.mp3'),         // 027
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 28.mp3'),         // 028
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 29.mp3'),         // 029
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 30.mp3'),         // 030
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 31.mp3'),         // 031
-  require('../../assets/media/audio/አቂደቱ ጡሃውያ 32.mp3'),         // 032
+  require('../../assets/media/audio/1 عقيدة_أهل_السنة_والجماعة_-converted.mp3'),
+  require('../../assets/media/audio/بأ_خينا_أبى_فيصل_أحمد_أول_حفظه_الله_4-converted.mp3'),
+  require('../../assets/media/audio/3 عقيدة_أهل_السنة_والجماعة_-converted.mp3'),
+  require('../../assets/media/audio/عقيدة اهل السنة  والجما عة 4️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيد ة  أهل السنة   والجما   عة 5️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة أهل السنة والجما عة   6️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة  أهل السنة  والجما  عة 7️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة اهل السنة والجما عة8️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة  اهل السنة ولجما عة9️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة_اهل_السنة_ولجما_عة1️⃣0️⃣-converted.mp3'),
+  require('../../assets/media/audio/1️⃣1️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة اهل السنة والجما عة1️⃣2️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة اهل السنة ولجما عة1️⃣3️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة_اهل_السنة_والجما_عة1️⃣4️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة_اهل_السنة_والجما_عة1️⃣5️⃣_-converted.mp3'),
+  require('../../assets/media/audio/عقيدة_اهل_السنة_والجما_عة1️⃣6️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة_اهل_السنة_والجما_عة1️⃣7️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة_اهل_السنة_والجما_عة1️⃣8️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة_اهل_السنة_والجما_عة_1️⃣9️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقيدة اهل السنة والجما عة2️⃣0️⃣-converted.mp3'),
+  require('../../assets/media/audio/عقدة اهل السنة والجما عة 2️⃣1️⃣.mp3'),
 ];
 
-// Audio file names for mapping (sorted by number 1-32)
-const audioFileNames = [
-  'አቂደቱ ጡሐውያ 1.mp3',          // 001
-  'አቂደቱ ጦሃውያ 2.mp3',          // 002
-  'አቂደቱ ጡሃውያ 3.mp3',          // 003
-  'አቂደቱ ጡሃውያ 4.mp3',          // 004
-  'አቂደቱ ጡሃውያ 5.mp3',          // 005
-  'አቂደቱ ጡሃውያ 6.mp3',          // 006
-  'አቂደቱ ጡሃውያ 7.mp3',          // 007
-  'አቂደቱ ጡሃውያ 8.mp3',          // 008
-  'አቂደቱ ጡሃውያ 9.mp3',          // 009
-  'አቂደቱ ጡሃውያ 10.mp3',         // 010
-  'አቂደቱ ጡሃውያ 11.mp3',         // 011
-  'አቂደቱ ጡሃውያ 12.mp3',         // 012
-  'አቂደቱ ጡሃውያ 13.mp3',         // 013
-  'አቂደቱ ጡሃውያ 14.mp3',         // 014
-  'አቂደቱ ጡሃውያ 15.mp3',         // 015
-  'አቂደቱ ጡሃውያ 16.mp3',         // 016
-  'አቂደቱ ጡሃውያ 17.mp3',         // 017
-  'አቂደቱ ጡሃውያ 18.mp3',         // 018
-  'አቂደቱ ጡሃውያ 19.mp3',         // 019
-  'አቂደቱ ጡሃውያ 20.mp3',         // 020
-  'አቂደቱ ጡሃውያ 21.mp3',         // 021
-  'አቂደቱ ጡሃዉያ 22.mp3',         // 022
-  'አቂደቱ ጡሃውያ 23.mp3',         // 023
-  'አቂደቱ ጡሃውያ 24.mp3',         // 024
-  'አቂደቱ ጡሃውያ 25.mp3',         // 025
-  'አቂደቱ ጡሃውያ 26.mp3',         // 026
-  'አቂደቱ ጡሃውያ 27.mp3',         // 027
-  'አቂደቱ ጡሃውያ 28.mp3',         // 028
-  'አቂደቱ ጡሃውያ 29.mp3',         // 029
-  'አቂደቱ ጡሃውያ 30.mp3',         // 030
-  'አቂደቱ ጡሃውያ 31.mp3',         // 031
-  'አቂደቱ ጡሃውያ 32.mp3',         // 032
-];
+const PART_NUMBERS = Array.from({ length: 21 }, (_, i) => i + 1);
 
-// Sequential display names (1-32 based on available numbers)
-const displayNames = [
-  'አቂደቱ ጡሃውያ 1',   // Position 1
-  'አቂደቱ ጡሃውያ 2',   // Position 2
-  'አቂደቱ ጡሃውያ 3',   // Position 3
-  'አቂደቱ ጡሃውያ 4',   // Position 4
-  'አቂደቱ ጡሃውያ 5',   // Position 5
-  'አቂደቱ ጡሃውያ 6',   // Position 6
-  'አቂደቱ ጡሃውያ 7',   // Position 7
-  'አቂደቱ ጡሃውያ 8',   // Position 8
-  'አቂደቱ ጡሃውያ 9',   // Position 9
-  'አቂደቱ ጡሃውያ 10',   // Position 10
-  'አቂደቱ ጡሃውያ 11',   // Position 11
-  'አቂደቱ ጡሃውያ 12',   // Position 12
-  'አቂደቱ ጡሃውያ 13',   // Position 13
-  'አቂደቱ ጡሃውያ 14',   // Position 14
-  'አቂደቱ ጡሃውያ 15',   // Position 15
-  'አቂደቱ ጡሃውያ 16',   // Position 16
-  'አቂደቱ ጡሃውያ 17',   // Position 17
-  'አቂደቱ ጡሃውያ 18',   // Position 18
-  'አቂደቱ ጡሃውያ 19',   // Position 19
-  'አቂደቱ ጡሃውያ 20',   // Position 20
-  'አቂደቱ ጡሃውያ 21',   // Position 21
-  'አቂደቱ ጡሃውያ 22',   // Position 22
-  'አቂደቱ ጡሃውያ 23',   // Position 23
-  'አቂደቱ ጡሃውያ 24',   // Position 24
-  'አቂደቱ ጡሃውያ 25',   // Position 25
-  'አቂደቱ ጡሃውያ 26',   // Position 26
-  'አቂደቱ ጡሃውያ 27',   // Position 27
-  'አቂደቱ ጡሃውያ 28',   // Position 28
-  'አቂደቱ ጡሃውያ 29',   // Position 29
-  'አቂደቱ ጡሃውያ 30',   // Position 30
-  'አቂደቱ ጡሃውያ 31',   // Position 31
-  'አቂደቱ ጡሃውያ 32',   // Position 32
-];
+// Audio file names for mapping
+const audioFileNames = PART_NUMBERS.map(n => `አልሙእተቀዱ ሶሂህ${n}.mp3`);
+
+// Sequential display names
+const displayNames = PART_NUMBERS.map(n => `አልሙእተቀዱ ሶሂህ${n}`);
 
 // Map modules to asset info
 const audioAssets = audioModules.map((asset, index) => {
+  const partNumber = PART_NUMBERS[index];
   const fileName = audioFileNames[index];
   const displayName = displayNames[index];
   return {
-    id: `audio-part-${index + 1}`,
-    name: displayName, // Use sequential display name
-    fileName: fileName, // Keep original file name for reference
+    id: `audio-part-${partNumber}`,
+    name: displayName,
+    fileName: fileName,
     asset,
   };
 });
@@ -141,17 +67,17 @@ export const useLocalAssets = () => {
         setIsLoading(true);
         const loadedAssets: AssetInfo[] = [];
 
-        // Load PDF - Get URI directly without downloading (it's already bundled)
+        // Load PDF - Get URI directly without downloading
         const pdfAssetObj = Asset.fromModule(pdfAsset);
         const pdfUri = pdfAssetObj.uri || pdfAssetObj.localUri;
         loadedAssets.push({
-          id: 'book-aqidatu-tahawiya-pdf',
-          name: 'አቂደቱ ጡሃውያ በኡስታዝ አቡ ሁዘይፋ.pdf',
+          id: 'book-almueteqedusohih-pdf',
+          name: 'አልሙእተቀዱ ሶሂህወልጀማዐህ.pdf',
           localUri: pdfUri,
           type: 'pdf',
         });
 
-        // Load all audio files - Get URIs directly without downloading
+        // Load all audio files
         for (const audio of audioAssets) {
           const assetObj = Asset.fromModule(audio.asset);
           const audioUri = assetObj.uri || assetObj.localUri;
@@ -180,9 +106,15 @@ export const useLocalAssets = () => {
     return asset?.localUri || null;
   };
 
+  const getPdfUri = () => {
+    const pdfAsset = assets.find(a => a.type === 'pdf');
+    return pdfAsset?.localUri || null;
+  };
+
   return {
     assets,
     isLoading,
     getAssetUri,
+    getPdfUri,
   };
 };

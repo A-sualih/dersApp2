@@ -28,6 +28,10 @@ interface AppState {
     saveProgress: (id: string, position: number, duration: number) => void;
     getProgress: (id: string) => MediaProgress | null;
 
+    lessonPdfPages: Record<string, number>;
+    saveLessonPdfPage: (lessonId: string, page: number) => void;
+    getLessonPdfPage: (lessonId: string) => number | null;
+
     recentItems: RecentItem[];
     addRecentItem: (item: Omit<RecentItem, 'accessedAt'>) => void;
 
@@ -55,6 +59,21 @@ export const useAppStore = create<AppState>()(
             },
             getProgress: (id) => get().progress[id] || null,
 
+            lessonPdfPages: {},
+            saveLessonPdfPage: (lessonId, page) => {
+                if (!lessonId || page < 1) return;
+                set((state) => ({
+                    lessonPdfPages: {
+                        ...state.lessonPdfPages,
+                        [lessonId]: page,
+                    },
+                }));
+            },
+            getLessonPdfPage: (lessonId) => {
+                const page = get().lessonPdfPages[lessonId];
+                return typeof page === 'number' && page >= 1 ? page : null;
+            },
+
             recentItems: [],
             addRecentItem: (item) => {
                 set((state) => {
@@ -79,6 +98,7 @@ export const useAppStore = create<AppState>()(
             partialize: (state) => ({
                 lastScreen: state.lastScreen,
                 progress: state.progress,
+                lessonPdfPages: state.lessonPdfPages,
                 themePreference: state.themePreference,
                 recentItems: state.recentItems,
             }),
